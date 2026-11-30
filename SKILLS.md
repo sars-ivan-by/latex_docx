@@ -8,7 +8,7 @@ Everyday documents are Markdown: `--template note` (the default), `letter`, `mem
 
 `note`, `letter`, `memo`, and `report` are Markdown or LaTeX with `--template`. `letter` and `memo` do not print a UDC line or an abstract label. `report` is justified Times 12 pt. `note` is Calibri 11 pt, left aligned.
 
-`article` is one front-matter block in Times 14 pt. `tdj` prints the Russian block and then the English block, and the command line prints the journal checklist. `plain` is the same page as `note`.
+`article` is one front-matter block in Times 14 pt. `tdj` prints the Russian block and then the English block, and the command line prints the journal checklist. `plain` is the same page as `note`. Journal layouts: `bre` (Biomedical Radioelectronics — Times 12, single spacing, anonymous), `leti` (Izvestiya Radioelectronics — Times 11, spacing 1.1, margins 2.25/2.5 cm), `dspa` (Digital Signal Processing — Times 12, spacing 1.5), `yuzgu` (Izvestiya SWSU Medical Instrumentation — Times 14, single spacing, L/T/B 2.5 cm, R 2 cm).
 
 Pass `--docx-template org.docx` (or `.dotx`) when the organization already has a Word file. Styles, page setup, headers, and footers come from that file. Sample paragraphs in it are dropped. Headings become Word heading styles either way.
 

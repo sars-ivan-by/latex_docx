@@ -28,7 +28,7 @@ def main(argv: Optional[Sequence[str]] = None):
         "--template",
         choices=TEMPLATES,
         default="note",
-        help="Page setup: note, letter, memo, report, article, plain, or tdj",
+        help="Page setup: note, letter, memo, report, article, plain, tdj, bre, leti, dspa, or yuzgu",
     )
     parser.add_argument(
         "--lang",

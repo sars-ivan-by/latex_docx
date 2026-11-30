@@ -34,9 +34,9 @@ def convert(
     """Build a DOCX from .tex or .md.
 
     The suffix picks the converter. template is note, letter, memo, report,
-    article, or tdj. Markdown uses it for the page setup and ignores author
-    arguments. The journal checklist stays quiet unless checklist=True and
-    template is tdj.
+    article, tdj, bre, leti, dspa, or yuzgu. Markdown uses it for the page
+    setup and ignores author arguments. The journal checklist stays quiet
+    unless checklist=True and template is tdj.
     pdf=True asks Microsoft Word to write a PDF next to the DOCX.
     pptx=True, or an output path ending in .pptx, builds a presentation
     from Markdown. pptx_template is an organization .pptx file.

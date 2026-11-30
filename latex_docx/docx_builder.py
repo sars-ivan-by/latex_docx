@@ -16,7 +16,6 @@ from docx.shared import Inches, Pt, RGBColor
 from .i18n import CAPTION_SKIP, labels_for, normalize_lang
 from .templates import profile_for
 from .constants import (
-    BODY_PT,
     FIG_WIDTH,
     FIRST_INDENT,
     FONT,
@@ -67,9 +66,20 @@ class DocxBuilder:
             section = self.doc.sections[0]
             section.page_width = PAGE_W
             section.page_height = PAGE_H
-            margin = Inches(self.profile.margin_in)
-            section.top_margin = section.bottom_margin = margin
-            section.left_margin = section.right_margin = margin
+            left = Inches(self.profile.margin_in)
+            right = Inches(
+                self.profile.margin_right_in
+                if self.profile.margin_right_in is not None
+                else self.profile.margin_in
+            )
+            tb = Inches(
+                self.profile.margin_tb_in
+                if self.profile.margin_tb_in is not None
+                else self.profile.margin_in
+            )
+            section.left_margin = left
+            section.right_margin = right
+            section.top_margin = section.bottom_margin = tb
             section.footer_distance = Inches(0.5)
             normal = self.doc.styles["Normal"]
             set_style_font(normal, self.profile.font)
@@ -106,7 +116,7 @@ class DocxBuilder:
             style.font.color.rgb = RGBColor(0, 0, 0)
             style.paragraph_format.space_before = Pt(12)
             style.paragraph_format.space_after = Pt(6)
-            style.paragraph_format.line_spacing = 1.5
+            style.paragraph_format.line_spacing = self.profile.line_spacing
             self._set_outline(style, level - 1)
 
     def _find_heading_style(self, level: int):
@@ -177,7 +187,7 @@ class DocxBuilder:
         first_line=0.49,
         space_before=0,
         space_after=0,
-        line_spacing=1.5,
+        line_spacing=None,
         bold=False,
         italic=False,
         size=None,
@@ -186,6 +196,8 @@ class DocxBuilder:
     ):
         if size is None:
             size = self.profile.body_pt
+        if line_spacing is None:
+            line_spacing = self.profile.line_spacing
         p = self.doc.add_paragraph()
         p.alignment = align
         if hanging > 0:
@@ -210,7 +222,7 @@ class DocxBuilder:
 
     def _append_runs_to_paragraph(self, p, runs: List[Run], default_size=None):
         if default_size is None:
-            default_size = BODY_PT
+            default_size = self.profile.body_pt
         for r in runs:
             if r.footnote:
                 self._add_footnote(p, r.footnote)
@@ -246,8 +258,8 @@ class DocxBuilder:
                 p.paragraph_format.left_indent = Inches(para.left_indent)
         p.paragraph_format.space_before = Pt(para.space_before)
         p.paragraph_format.space_after = Pt(para.space_after)
-        p.paragraph_format.line_spacing = para.line_spacing
-        default_size = para.size or BODY_PT
+        p.paragraph_format.line_spacing = para.line_spacing or self.profile.line_spacing
+        default_size = para.size or self.profile.body_pt
         self._append_runs_to_paragraph(p, para.runs, default_size=default_size)
         return p
 
@@ -269,11 +281,12 @@ class DocxBuilder:
         if eq.number is not None and tall:
             return self._add_equation_table(eq)
 
+        body_pt = self.profile.body_pt
         p = self.doc.add_paragraph()
         p.paragraph_format.first_line_indent = Inches(0)
         p.paragraph_format.space_before = Pt(6)
         p.paragraph_format.space_after = Pt(6)
-        p.paragraph_format.line_spacing = 1.5
+        p.paragraph_format.line_spacing = self.profile.line_spacing
 
         if eq.number is not None:
             # Compact numbered: center tab + right tab
@@ -297,9 +310,9 @@ class DocxBuilder:
             else:
                 run = p.add_run(eq.text or latex_math_to_text(eq.latex))
                 run.italic = True
-                self._font(run, FONT, BODY_PT)
+                self._font(run, FONT, body_pt)
             num_run = p.add_run(f"\t({eq.number})")
-            self._font(num_run, FONT, BODY_PT)
+            self._font(num_run, FONT, body_pt)
         else:
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             el_disp = latex_to_omml_element(eq.latex, display=True)
@@ -313,7 +326,7 @@ class DocxBuilder:
                 else:
                     run = p.add_run(eq.text or latex_math_to_text(eq.latex))
                     run.italic = True
-                    self._font(run, FONT, BODY_PT)
+                    self._font(run, FONT, body_pt)
         return p
 
     def _add_equation_table(self, eq: Equation):
@@ -325,11 +338,13 @@ class DocxBuilder:
         cell_math.width = Inches(5.8)
         cell_num.width = Inches(0.9)
 
+        body_pt = self.profile.body_pt
         p = cell_math.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         p.paragraph_format.first_line_indent = Inches(0)
         p.paragraph_format.space_before = Pt(6)
         p.paragraph_format.space_after = Pt(6)
+        p.paragraph_format.line_spacing = self.profile.line_spacing
         el_disp = latex_to_omml_element(eq.latex, display=True)
         if el_disp is not None:
             self._center_omath_para(el_disp)
@@ -341,13 +356,13 @@ class DocxBuilder:
             else:
                 run = p.add_run(eq.text or latex_math_to_text(eq.latex))
                 run.italic = True
-                self._font(run, FONT, BODY_PT)
+                self._font(run, FONT, body_pt)
 
         pn = cell_num.paragraphs[0]
         pn.alignment = WD_ALIGN_PARAGRAPH.RIGHT
         pn.paragraph_format.first_line_indent = Inches(0)
         num_run = pn.add_run(f"({eq.number})")
-        self._font(num_run, FONT, BODY_PT)
+        self._font(num_run, FONT, body_pt)
 
         # Borderless table
         for cell in (cell_math, cell_num):
@@ -510,7 +525,7 @@ class DocxBuilder:
 
         cap = self._numbered_caption(fig.caption, fig.number, self.labels.figure)
         if cap:
-            self.add_p(cap, align=WD_ALIGN_PARAGRAPH.CENTER, first_line=0, space_after=12, italic=True, size=10)
+            self.add_p(cap, align=WD_ALIGN_PARAGRAPH.CENTER, first_line=0, space_after=12, italic=False, size=10)
 
     def _numbered_caption(self, caption: str, number, word: str) -> str:
         cap = caption or ""
@@ -532,8 +547,8 @@ class DocxBuilder:
     def _add_front(self, paper: Paper, slot: str, cite_map: dict, fallback: bool) -> None:
         text_labels = labels_for(slot)
         title = self._field(paper, "title", slot, fallback)
-        authors = self._field(paper, "authors", slot, fallback)
-        affiliations = self._field(paper, "affiliations", slot, fallback)
+        authors = "" if self.profile.anonymous else self._field(paper, "authors", slot, fallback)
+        affiliations = "" if self.profile.anonymous else self._field(paper, "affiliations", slot, fallback)
         abstract = self._field(paper, "abstract", slot, fallback)
         abstract_tex = getattr(paper, f"abstract_{slot}_tex") or ""
         if fallback and not abstract_tex:
@@ -549,14 +564,15 @@ class DocxBuilder:
         if authors:
             self.add_p(authors, align=WD_ALIGN_PARAGRAPH.CENTER, first_line=0, space_after=4, bold=True)
         if affiliations:
+            aff_pt = max(10.0, self.profile.body_pt - 2)
             self.add_p(
                 affiliations,
                 align=WD_ALIGN_PARAGRAPH.CENTER,
                 first_line=0,
                 space_after=12,
                 italic=True,
-                size=12,
-                line_spacing=1.15,
+                size=aff_pt,
+                line_spacing=min(1.15, self.profile.line_spacing) if self.profile.line_spacing >= 1.0 else 1.0,
             )
         src = abstract_tex or abstract
         if src:
@@ -633,14 +649,21 @@ class DocxBuilder:
                         )
                     )
 
+        ref_pt = max(10.0, profile.body_pt - 1)
         if paper.references:
             self.add_heading(self.labels.references, space_before=18, space_after=12)
             for ref in paper.references:
-                self.add_p(ref, first_line=0, space_after=4, size=12, hanging=0.3)
+                self.add_p(ref, first_line=0, space_after=4, size=ref_pt, hanging=0.3)
 
-        if paper.authors_info:
+        if paper.authors_info and not profile.anonymous:
             self.add_heading(self.labels.authors, space_before=18, space_after=12)
             for info in paper.authors_info:
-                self.add_p(info, align=WD_ALIGN_PARAGRAPH.JUSTIFY, first_line=0.49, space_after=6, size=12)
+                self.add_p(
+                    info,
+                    align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+                    first_line=profile.first_indent_in,
+                    space_after=6,
+                    size=profile.body_pt,
+                )
 
         return self.doc
